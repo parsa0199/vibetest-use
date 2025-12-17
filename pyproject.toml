@@ -8,6 +8,7 @@ dependencies = [
   "browser-use",
   "playwright",
   "langchain_google_genai",
+  "langchain_openai",
   "langchain_core",
   "pydantic",
   "screeninfo",

@@ -2,12 +2,69 @@ import asyncio, os, uuid, json, time
 from browser_use import Agent, BrowserSession, BrowserProfile
 from browser_use.llm import ChatGoogle
 
+try:
+    from langchain_openai import ChatOpenAI
+except ImportError:
+    ChatOpenAI = None
+
+def get_llm_provider():
+    """Determine which LLM provider to use based on environment variables."""
+    openrouter_key = os.getenv("OPENROUTER_API_KEY")
+    google_key = os.getenv("GOOGLE_API_KEY")
+    
+    if openrouter_key:
+        return "openrouter"
+    elif google_key:
+        return "google"
+    else:
+        return "google"
+
 def get_google_api_key():
     """Get Google API key from environment, with fallback for testing."""
     key = os.getenv("GOOGLE_API_KEY")
     if not key:
         return "dummy_key_for_testing"
     return key
+
+def get_openrouter_api_key():
+    """Get OpenRouter API key from environment."""
+    return os.getenv("OPENROUTER_API_KEY")
+
+def get_openrouter_model():
+    """Get OpenRouter model from environment, with default."""
+    return os.getenv("OPENROUTER_MODEL", "google/gemini-2.0-flash-exp:free")
+
+def create_llm(temperature=0.9, model_override=None):
+    """Create LLM instance based on configured provider."""
+    provider = get_llm_provider()
+    
+    if provider == "openrouter":
+        if ChatOpenAI is None:
+            raise ImportError("langchain_openai is required for OpenRouter support. Install it with: pip install langchain-openai")
+        
+        api_key = get_openrouter_api_key()
+        if not api_key:
+            raise ValueError("OPENROUTER_API_KEY environment variable is required")
+        
+        model = model_override or get_openrouter_model()
+        
+        return ChatOpenAI(
+            model=model,
+            temperature=temperature,
+            api_key=api_key,
+            base_url="https://openrouter.ai/api/v1",
+            default_headers={
+                "HTTP-Referer": os.getenv("OPENROUTER_HTTP_REFERER", "https://github.com"),
+                "X-Title": os.getenv("OPENROUTER_APP_NAME", "Vibetest"),
+            },
+        )
+    else:
+        model = model_override or "gemini-2.0-flash-exp"
+        return ChatGoogle(
+            model=model,
+            temperature=temperature,
+            api_key=get_google_api_key()
+        )
 
 _test_results = {}
 
@@ -26,11 +83,7 @@ async def run_pool(base_url: str, num_agents: int = 3, headless: bool = False) -
     
     qa_tasks = await scout_page(base_url)
     
-    llm = ChatGoogle(
-        model="gemini-2.0-flash-exp",
-        temperature=0.9,
-        api_key=get_google_api_key()
-    )
+    llm = create_llm(temperature=0.9)
 
     async def run_single_agent(i: int):
         task_description = qa_tasks[i % len(qa_tasks)]
@@ -210,13 +263,17 @@ async def summarize_bug_reports(test_id: str) -> dict:
     }
 
     # llm analysis of findings
-    if bug_reports and os.getenv("GOOGLE_API_KEY"):
+    provider = get_llm_provider()
+    api_key_available = os.getenv("GOOGLE_API_KEY") or os.getenv("OPENROUTER_API_KEY")
+    
+    if bug_reports and api_key_available:
         try:
-            client = ChatGoogle(
-                model="gemini-1.5-flash",
-                api_key=get_google_api_key(),
-                temperature=0.1,
-            )
+            if provider == "openrouter":
+                analysis_model = os.getenv("OPENROUTER_ANALYSIS_MODEL", "google/gemini-1.5-flash:free")
+            else:
+                analysis_model = "gemini-1.5-flash"
+            
+            client = create_llm(temperature=0.1, model_override=analysis_model)
 
             prompt = f"""
 You are an objective QA analyst. Review the following test reports from agents that explored the website {test_data['url']}.
@@ -326,7 +383,8 @@ Only include real issues found during testing. Provide clear, concise descriptio
                 "severity_breakdown": severity_analysis,
                 "llm_analysis": {
                     "raw_response": response_text,
-                    "model_used": "gemini-1.5-flash"
+                    "model_used": analysis_model,
+                    "provider": provider
                 }
             })
             
@@ -363,11 +421,7 @@ Only include real issues found during testing. Provide clear, concise descriptio
 async def scout_page(base_url: str) -> list:
     """Scout agent that identifies all interactive elements on the page"""
     try:
-        llm = ChatGoogle(
-        model="gemini-2.0-flash-exp",
-        temperature=0.9,
-        api_key=get_google_api_key()
-    )
+        llm = create_llm(temperature=0.9)
         
         browser_profile = BrowserProfile(
             headless=True,

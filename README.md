@@ -26,15 +26,24 @@ playwright install chromium --with-deps --no-shell
 
 ### 1) Claude Code
 
+**Using Google API:**
 ```bash
 # Add MCP server via CLI
 claude mcp add vibetest /full/path/to/vibetest-use/.venv/bin/vibetest-mcp -e GOOGLE_API_KEY="your_api_key"
+```
 
-# Test in Claude Code
+**Using OpenRouter:**
+```bash
+# Add MCP server via CLI
+claude mcp add vibetest /full/path/to/vibetest-use/.venv/bin/vibetest-mcp -e OPENROUTER_API_KEY="your_api_key"
+```
+
+**Test in Claude Code:**
+```
 > claude
 
 > /mcp 
-  ⎿  MCP Server Status
+  ⎿  MCP Server Status
 
      • vibetest: connected
 ```
@@ -46,7 +55,8 @@ claude mcp add vibetest /full/path/to/vibetest-use/.venv/bin/vibetest-mcp -e GOO
    - Click on "MCP" in the left sidebar  
    - Click "Add Server" or the "+" button
    - Manually edit config:
-  
+
+**Using Google API:**
 ```json
 {
   "mcpServers": {
@@ -58,7 +68,21 @@ claude mcp add vibetest /full/path/to/vibetest-use/.venv/bin/vibetest-mcp -e GOO
     }
   }
 }
+```
 
+**Using OpenRouter:**
+```json
+{
+  "mcpServers": {
+    "vibetest": {
+      "command": "/full/path/to/vibetest-use/.venv/bin/vibetest-mcp",
+      "env": {
+        "OPENROUTER_API_KEY": "your_api_key",
+        "OPENROUTER_MODEL": "google/gemini-2.0-flash-exp:free"
+      }
+    }
+  }
+}
 ```
 
 ### Basic Prompts
@@ -73,10 +97,30 @@ claude mcp add vibetest /full/path/to/vibetest-use/.venv/bin/vibetest-mcp -e GOO
 - **Number of agents**: `3` (default), `5 agents`, `2 agents` - more agents = more thorough testing
 - **Headless mode**: `non-headless` (default) or `headless`
 
+## LLM Provider Configuration
+
+Vibetest supports two LLM providers:
+
+### Google API (Gemini)
+- Set `GOOGLE_API_KEY` environment variable
+- Default model: `gemini-2.0-flash-exp`
+- Get your API key: [Google AI Studio](https://makersuite.google.com/app/apikey)
+
+### OpenRouter
+- Set `OPENROUTER_API_KEY` environment variable
+- Default model: `google/gemini-2.0-flash-exp:free`
+- Optional: Set `OPENROUTER_MODEL` to use a different model (e.g., `openai/gpt-4o`, `anthropic/claude-3.5-sonnet`)
+- Optional: Set `OPENROUTER_ANALYSIS_MODEL` for analysis (default: `google/gemini-1.5-flash:free`)
+- Get your API key: [OpenRouter](https://openrouter.ai/keys)
+
+**Provider Selection:** If both `OPENROUTER_API_KEY` and `GOOGLE_API_KEY` are set, OpenRouter takes precedence.
+
 ## Requirements
 
 - Python 3.11+
-- Google API key ([get one](https://developers.google.com/maps/api-security-best-practices)) (we support gemini-2.0-flash)
+- One of the following:
+  - Google API key ([get one](https://makersuite.google.com/app/apikey)) - supports gemini-2.0-flash
+  - OpenRouter API key ([get one](https://openrouter.ai/keys)) - supports 300+ models
 - Cursor/Claude with MCP support
 
 ## Full Demo
